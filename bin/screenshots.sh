@@ -64,6 +64,17 @@ wait_for '<QuerySet [<Group: Editors>]>'
 send 'original is connection.connection'
 wait_for 'True'
 import -window "$window" "$out/reuse.png"
+xdotool key ctrl+l
+send 'from django_sqlite_backend.base import close_idle_connections'
+send 'connection.close()'
+send 'close_idle_connections()'
+send 'Group.objects.get(name="Editors").pk'
+send 'connection.connection is original'
+wait_for 'False'
+send 'Group.objects.filter(name="Editors").count()'
+send 'Group.objects.get(name="Editors").name'
+wait_for "'Editors'"
+import -window "$window" "$out/reopen.png"
 send 'exit()'
 send 'exit'
 wait "$term"
