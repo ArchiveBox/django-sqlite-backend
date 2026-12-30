@@ -51,3 +51,37 @@ Each process keeps up to eight idle connections per database configuration. A ne
 ![Reading the saved group using a new SQLite connection](docs/images/reopen.png)
 
 [Django lock errors](https://docs.djangoproject.com/en/5.2/ref/databases/#database-is-locked-errors) · [SQLite transactions](https://github.com/anze3db/django-sqlite-dblock) · django-db-connection-pool ([PyPI](https://pypi.org/project/django-db-connection-pool/), [GitHub](https://github.com/altairbow/django-db-connection-pool))
+
+## API Reference
+
+[`run_db_optimize`](#run_db_optimize) · [`prepare_list_query`](#prepare_list_query) · [`close_idle_connections`](#close_idle_connections)
+
+### `run_db_optimize`
+
+[`from django_sqlite_backend.base import run_db_optimize`](django_sqlite_backend/base.py#L112)
+
+Call during idle time to let SQLite refresh stale query planner statistics on the default database.
+
+`run_db_optimize() -> None`
+
+### `prepare_list_query`
+
+[`from django_sqlite_backend.base import prepare_list_query`](django_sqlite_backend/base.py#L262)
+
+Call before a large list query with Django’s database connection.
+
+If `SQLITE_MEMORY_HEADROOM` reports enough spare memory, one pooled connection keeps a larger page cache
+for later queries. An explicit cache size takes precedence.
+
+`prepare_list_query(db) -> None`
+
+### `close_idle_connections`
+
+[`from django_sqlite_backend.base import close_idle_connections`](django_sqlite_backend/base.py#L301)
+
+Close all idle SQLite connections held by this process before replacing a database file.
+
+Active connections stay open. The backend also closes idle connections before a fork and at program
+exit.
+
+`close_idle_connections() -> None`

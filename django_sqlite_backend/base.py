@@ -35,6 +35,9 @@ def _sqlite_lock_retry_interval() -> float:
 
 
 def sqlite_lock_holders(db_path: Path) -> list[str]:
+    # List visible local processes with the database or its journal files open.
+    #
+    # An open file alone does not identify which process holds a write lock.
     import psutil
 
     db_path = db_path.resolve()
@@ -76,6 +79,7 @@ def log_sqlite_lock_holders(console: Console, *, db_path: Path, limit: int = 8) 
 
 
 def sqlite_lock_error(error: BaseException) -> bool:
+    # Return `True` for a Django or SQLite operational error reporting a locked database or table.
     from django.db import OperationalError as DjangoOperationalError
 
     message = str(error).lower()
@@ -86,7 +90,9 @@ def sqlite_lock_error(error: BaseException) -> bool:
 
 @contextmanager
 def sqlite_immediate_transaction_mode(using: str):
-    """Reserve the SQLite writer when the caller starts its atomic write."""
+    # Use `BEGIN IMMEDIATE` for SQLite transactions started inside this block.
+    #
+    # Enter this context before `transaction.atomic()` to reserve the writer at the start of the transaction.
     from django.db import connections
 
     connection = connections[using]
@@ -104,17 +110,7 @@ def sqlite_immediate_transaction_mode(using: str):
 
 
 def run_db_optimize() -> None:
-    """Let SQLite refresh missing or stale planner statistics during idle time.
-
-    An analysis_limit bounds sampled entries, but ANALYZE can still count
-    every index page. Do not force that work on unchanged tables.
-    SQLite's optimize policy considers missing statistics and substantial size
-    changes, with its own temporary sampling limit on SQLite 3.46 and newer.
-    Needed analyses can still require index-page reads in some SQLite builds.
-    Older SQLite may ignore unsupported optimize flags; this is best effort
-    and must not impose a newer SQLite requirement or force an ANALYZE scan.
-    PostgreSQL owns its statistics through autovacuum/autoanalyze.
-    """
+    """Call during idle time to let SQLite refresh stale query planner statistics on the default database."""
     from django.db import connection
 
     if connection.vendor != "sqlite":
@@ -129,7 +125,10 @@ def run_db_optimize() -> None:
 
 
 def retry_sqlite_locks(action: Callable[[], Any], *, label: str, stderr: TextIO | None = None) -> Any:
-    """Retry a complete, repeatable operation after releasing its database connections."""
+    # Run `action()` and return its result.
+    #
+    # On a lock error, close database connections and retry the entire operation. Only use this for work that
+    # can safely run again. The label appears in retry messages.
     from django.db import OperationalError, connections
 
     console = Console(file=stderr or None, stderr=stderr is None)
@@ -261,7 +260,11 @@ _LIST_HEADROOM = 1024**3
 
 
 def prepare_list_query(db) -> None:
-    """Retain frequently revisited result pages on one pooled HTTP connection."""
+    """Call before a large list query with Django’s database connection.
+
+    If `SQLITE_MEMORY_HEADROOM` reports enough spare memory, one pooled connection keeps a larger page cache
+    for later queries. An explicit cache size takes precedence.
+    """
     global _list_connection_id
     # Django populates init_commands when the first connection opens.
     db.ensure_connection()
@@ -296,6 +299,11 @@ def _database_file_identity(path: str) -> tuple[int, int] | None:
 
 
 def close_idle_connections() -> None:
+    """Close all idle SQLite connections held by this process before replacing a database file.
+
+    Active connections stay open. The backend also closes idle connections before a fork and at program
+    exit.
+    """
     global _list_connection_id
     with _IDLE_CONNECTIONS_LOCK:
         idle = [conn for pool in _IDLE_CONNECTIONS.values() for _identity, conn in pool]
@@ -332,6 +340,11 @@ class DatabaseSchemaEditor(DjangoSQLiteSchemaEditor):
 
 
 class DatabaseWrapper(DjangoSQLiteDatabaseWrapper):
+    # Django’s entry point for the backend.
+    #
+    # Set the database `ENGINE` to `django_sqlite_backend` to reuse connections and retry locked statements in
+    # autocommit mode.
+
     SchemaEditorClass = DatabaseSchemaEditor
 
     _idle_pool_key: tuple | None = None
