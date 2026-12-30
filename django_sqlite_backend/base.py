@@ -288,10 +288,15 @@ class DatabaseWrapper(DjangoSQLiteDatabaseWrapper):
             if conn is not None:
                 self._connection_file_identity = identity
                 return conn
-        conn = super().get_new_connection(conn_params)
+        conn = self.create_connection(conn_params)
         if self._idle_pool_key is not None:
             self._connection_file_identity = _database_file_identity(conn_params["database"])
         return conn
+
+    def create_connection(self, conn_params):
+        # Applications registering SQL functions need to do it once per
+        # physical handle, even when that handle moves between threads.
+        return super().get_new_connection(conn_params)
 
     def _close(self):
         global _list_connection_id
