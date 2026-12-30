@@ -6,9 +6,10 @@ import re
 import sqlite3
 import threading
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
-from typing import cast
+from typing import Any, TextIO, cast
 
 from django.conf import settings
 from django.db.backends.base.schema import BaseDatabaseSchemaEditor
@@ -81,6 +82,79 @@ def sqlite_lock_error(error: BaseException) -> bool:
     return isinstance(error, (sqlite3.OperationalError, DjangoOperationalError)) and (
         "database is locked" in message or "database table is locked" in message
     )
+
+
+@contextmanager
+def sqlite_immediate_transaction_mode(using: str):
+    """Reserve the SQLite writer when the caller starts its atomic write."""
+    from django.db import connections
+
+    connection = connections[using]
+    if connection.vendor != "sqlite":
+        yield
+        return
+
+    connection.ensure_connection()
+    previous_mode = connection.transaction_mode
+    connection.transaction_mode = "IMMEDIATE"
+    try:
+        yield
+    finally:
+        connection.transaction_mode = previous_mode
+
+
+def run_db_optimize() -> None:
+    """Let SQLite refresh missing or stale planner statistics during idle time.
+
+    An analysis_limit bounds sampled entries, but ANALYZE can still count
+    every index page. Do not force that work on unchanged tables.
+    SQLite's optimize policy considers missing statistics and substantial size
+    changes, with its own temporary sampling limit on SQLite 3.46 and newer.
+    Needed analyses can still require index-page reads in some SQLite builds.
+    Older SQLite may ignore unsupported optimize flags; this is best effort
+    and must not impose a newer SQLite requirement or force an ANALYZE scan.
+    PostgreSQL owns its statistics through autovacuum/autoanalyze.
+    """
+    from django.db import connection
+
+    if connection.vendor != "sqlite":
+        return
+    try:
+        with connection.cursor() as cursor:
+            # Include tables this runner connection has not queried (0x10000)
+            # and retain optimize's bounded sampling option (0x10).
+            cursor.execute("PRAGMA optimize = 0x10012")
+    except Exception:  # noqa: BLE001 - Optional maintenance must not interrupt other work.
+        return
+
+
+def retry_sqlite_locks(action: Callable[[], Any], *, label: str, stderr: TextIO | None = None) -> Any:
+    """Retry a complete, repeatable operation after releasing its database connections."""
+    from django.db import OperationalError, connections
+
+    console = Console(file=stderr or None, stderr=stderr is None)
+    started_at = time.monotonic()
+    retry_timeout = _sqlite_lock_retry_timeout()
+    retry_interval = _sqlite_lock_retry_interval()
+    while True:
+        try:
+            return action()
+        except (OperationalError, sqlite3.OperationalError) as err:
+            if not sqlite_lock_error(err):
+                raise
+            if retry_timeout:
+                remaining = retry_timeout - (time.monotonic() - started_at)
+                if remaining <= 0:
+                    raise
+                sleep_for = min(retry_interval, remaining)
+            else:
+                sleep_for = retry_interval
+
+        connections.close_all()
+        console.print(f"[yellow][*] SQLite database is locked while {label}; retrying in {sleep_for:g}s...[/yellow]")
+        log_sqlite_lock_holders(console, db_path=Path(connections["default"].settings_dict["NAME"]))
+        with console.status("[yellow]Waiting for SQLite database lock to clear...[/yellow]", spinner="dots"):
+            time.sleep(sleep_for)
 
 
 def _format_sql(query: str) -> str:

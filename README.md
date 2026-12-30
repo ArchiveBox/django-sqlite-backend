@@ -44,9 +44,10 @@ Each process keeps up to eight idle connections per database configuration. A ne
 
 ![Django shell confirming that the next query reused the original SQLite connection](docs/images/reuse.png)
 
+- `django_sqlite_backend.base.run_db_optimize()` lets SQLite refresh stale query planner statistics during idle time.
 - `django_sqlite_backend.base.close_idle_connections()` closes pooled connections.
 - `SQLITE_MEMORY_HEADROOM` accepts a function returning spare bytes. `django_sqlite_backend.base.prepare_list_query(connection)` uses that budget for a larger page cache unless a cache size is already set.
 
 ![Reading the saved group using a new SQLite connection](docs/images/reopen.png)
 
-[Django lock errors](https://docs.djangoproject.com/en/5.2/ref/databases/#database-is-locked-errors) · [SQLite transactions](https://github.com/anze3db/django-sqlite-dblock) · [ArchiveBox backend](https://github.com/ArchiveBox/ArchiveBox/blob/dev/archivebox/core/sqlite_backend/base.py) · django-db-connection-pool ([PyPI](https://pypi.org/project/django-db-connection-pool/), [GitHub](https://github.com/altairbow/django-db-connection-pool))
+[Django lock errors](https://docs.djangoproject.com/en/5.2/ref/databases/#database-is-locked-errors) · [SQLite transactions](https://github.com/anze3db/django-sqlite-dblock) · django-db-connection-pool ([PyPI](https://pypi.org/project/django-db-connection-pool/), [GitHub](https://github.com/altairbow/django-db-connection-pool))
