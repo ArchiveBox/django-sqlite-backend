@@ -4,17 +4,33 @@
 ![Django 5.2+](https://img.shields.io/badge/Django-5.2%2B-0C4B33?logo=django&logoColor=white)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-306998?logo=python&logoColor=white)
 
-🗄️ SQLite stores a database in a file. Only one process can write to it at a time. If you save an **Editors** group while another process is updating records, Django may report `database is locked`.
+🗄️ A Django database backend that retries queries blocked by SQLite locks and reuses connections across requests.
 
-For occasional conflicts, increasing SQLite’s built-in timeout may be enough. This Django database backend also shows you which statement is waiting, lists processes that have the file open and retries an individual statement when Django can safely run it again.
-
-In this Django shell session, the insert succeeds as soon as the other writer finishes.
+SQLite allows one writer at a time. When its built-in timeout expires, this backend logs the waiting statement and lists processes with the database file open.
 
 ![Django shell retrying a locked insert and creating the Editors group](docs/images/retry.png)
 
-```sh
-uv add git+https://github.com/ArchiveBox/django-sqlite-backend.git
-```
+1. **Install**
+
+   ```sh
+   uv add git+https://github.com/ArchiveBox/django-sqlite-backend.git
+   ```
+
+2. **`settings.py`** · Existing SQLite database
+
+   ```python
+   DATABASES["default"]["ENGINE"] = "django_sqlite_backend"
+   ```
+
+3. **Optional retry settings** · Defaults in seconds
+
+   ```python
+   SQLITE_LOCK_RETRY_INTERVAL = 5
+   SQLITE_LOCK_RETRY_TIMEOUT = 60
+   ```
+
+- **Autocommit** retries a single locked statement. Each attempt also uses SQLite’s own timeout.
+- **Transactions and `executemany()` batches** return the error to the caller. Replaying a partially completed batch could duplicate writes.
 
 ```mermaid
 flowchart LR
@@ -24,24 +40,13 @@ flowchart LR
     B -->|Inside transaction| E["Return error"]
 ```
 
-Set the engine on your existing SQLite database in `settings.py`. These timings reproduce the one-second waits shown above.
-
-```python
-DATABASES["default"]["ENGINE"] = "django_sqlite_backend"
-DATABASES["default"].setdefault("OPTIONS", {})["timeout"] = 1
-SQLITE_LOCK_RETRY_INTERVAL = 1
-```
-
-In autocommit mode, Django saves each change separately. SQLite waits for its own timeout on each attempt. By default the backend waits another 5 seconds between attempts and stops retrying when a lock error arrives after 60 seconds (`SQLITE_LOCK_RETRY_TIMEOUT`). Statements inside transactions and `executemany()` batches pass errors straight back to the caller.
-
-Opening a new database connection for every web request also takes time. The backend keeps a pool of clean, idle connections to the database file. The next request can reuse the same handle, even on a different thread. Each process keeps up to eight idle connections per database configuration.
+Each process keeps up to eight idle connections per database configuration. A new request can reuse a connection even if it runs on another thread.
 
 ![Django shell confirming that the next query reused the original SQLite connection](docs/images/reuse.png)
 
-Call `django_sqlite_backend.base.close_idle_connections()` to close all idle connections. Here a fresh connection finds exactly one **Editors** group after the retry.
+- `django_sqlite_backend.base.close_idle_connections()` closes pooled connections.
+- `SQLITE_MEMORY_HEADROOM` accepts a function returning spare bytes. `django_sqlite_backend.base.prepare_list_query(connection)` uses that budget for a larger page cache unless a cache size is already set.
 
 ![Reading the saved group using a new SQLite connection](docs/images/reopen.png)
 
-To let one connection retain a larger page cache for list views, set `SQLITE_MEMORY_HEADROOM` to a callable returning spare bytes and call `django_sqlite_backend.base.prepare_list_query(connection)` before the query. Explicit cache sizes take precedence.
-
-Read [Django’s guidance on lock errors](https://docs.djangoproject.com/en/5.2/ref/databases/#database-is-locked-errors) and [a worked example with transactions](https://github.com/anze3db/django-sqlite-dblock). [ArchiveBox’s SQLite backend](https://github.com/ArchiveBox/ArchiveBox/blob/dev/archivebox/core/sqlite_backend/base.py) adds search functions. For connection pooling on other databases, see django-db-connection-pool ([PyPI](https://pypi.org/project/django-db-connection-pool/), [GitHub](https://github.com/altairbow/django-db-connection-pool)).
+[Django lock errors](https://docs.djangoproject.com/en/5.2/ref/databases/#database-is-locked-errors) · [SQLite transactions](https://github.com/anze3db/django-sqlite-dblock) · [ArchiveBox backend](https://github.com/ArchiveBox/ArchiveBox/blob/dev/archivebox/core/sqlite_backend/base.py) · django-db-connection-pool ([PyPI](https://pypi.org/project/django-db-connection-pool/), [GitHub](https://github.com/altairbow/django-db-connection-pool))
