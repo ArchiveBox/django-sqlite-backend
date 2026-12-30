@@ -1,0 +1,23 @@
+django_sqlite_backend/base.py
+  s_d71044dcd6ecd6::t_1fa19ad25d4f93 264,267,347
+  s_d71044dcd6ecd6::t_929198eeea8821 38-40,82,93-95,113,128-131,263,265-266,302-306,343-346
+README.md
+  s_d71044dcd6ecd6::t_a592ee876457d9 57,61,63,69,71,73-74,80,82,84-85,87
+  s_d71044dcd6ecd6::t_79869a1739d781 54-56,58-60,62,64-68,70,72,75-79,81,83,86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e8bd45c5bb6d3d0d08ddb44930a1a4249da6aaaf",
+  "prompts": {},
+  "sessions": {
+    "s_d71044dcd6ecd6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c914-4860-70e0-94b0-24e00c70df5f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
