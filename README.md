@@ -1,6 +1,10 @@
 # django-sqlite-backend
 
-Reuse SQLite connections across Django request threads and retry individual statements when another writer holds the database lock.
+[![Tests](https://github.com/ArchiveBox/django-sqlite-backend/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ArchiveBox/django-sqlite-backend/actions/workflows/tests.yml)
+![Django 5.2+](https://img.shields.io/badge/Django-5.2%2B-0C4B33?logo=django&logoColor=white)
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-306998?logo=python&logoColor=white)
+
+🗄️ Reuse SQLite connections across Django request threads and retry individual statements when another writer holds the database lock.
 
 Here a second process has an open write transaction. Django reports the blocked insert and the processes with the database open, then creates the group once the writer releases the lock.
 
@@ -8,6 +12,14 @@ Here a second process has an open write transaction. Django reports the blocked 
 
 ```sh
 uv add git+https://github.com/ArchiveBox/django-sqlite-backend.git
+```
+
+```mermaid
+flowchart LR
+    A["Single write"] --> B{"Locked?"}
+    B -->|No| C["Done"]
+    B -->|Autocommit| D["Wait and retry within budget"]
+    B -->|Inside transaction| E["Return error"]
 ```
 
 Set the engine on your existing SQLite database in `settings.py`. These timings reproduce the one-second waits shown above.
