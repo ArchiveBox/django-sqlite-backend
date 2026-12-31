@@ -8,7 +8,7 @@
 
 SQLite allows one writer at a time. When its built-in timeout expires, this backend logs the waiting statement and lists processes with the database file open.
 
-![Django shell retrying a locked insert and creating the Editors group](docs/images/retry.png)
+![Django shell retrying a locked insert and creating the Editors group](https://raw.githubusercontent.com/ArchiveBox/django-sqlite-backend/main/docs/images/retry.png)
 
 1. **Install**
 
@@ -42,13 +42,13 @@ flowchart LR
 
 Each process keeps up to eight idle connections per database configuration. A new request can reuse a connection even if it runs on another thread.
 
-![Django shell confirming that the next query reused the original SQLite connection](docs/images/reuse.png)
+![Django shell confirming that the next query reused the original SQLite connection](https://raw.githubusercontent.com/ArchiveBox/django-sqlite-backend/main/docs/images/reuse.png)
 
 - `django_sqlite_backend.base.run_db_optimize()` lets SQLite refresh stale query planner statistics during idle time.
 - `django_sqlite_backend.base.close_idle_connections()` closes pooled connections.
 - `SQLITE_MEMORY_HEADROOM` accepts a function returning spare bytes. `django_sqlite_backend.base.prepare_list_query(connection)` uses that budget for a larger page cache unless a cache size is already set.
 
-![Reading the saved group using a new SQLite connection](docs/images/reopen.png)
+![Reading the saved group using a new SQLite connection](https://raw.githubusercontent.com/ArchiveBox/django-sqlite-backend/main/docs/images/reopen.png)
 
 [Django lock errors](https://docs.djangoproject.com/en/5.2/ref/databases/#database-is-locked-errors) · [SQLite transactions](https://github.com/anze3db/django-sqlite-dblock) · django-db-connection-pool ([PyPI](https://pypi.org/project/django-db-connection-pool/), [GitHub](https://github.com/altairbow/django-db-connection-pool))
 
@@ -58,7 +58,7 @@ Each process keeps up to eight idle connections per database configuration. A ne
 
 ### `DATABASES["default"]["ENGINE"]`
 
-Set the engine to `django_sqlite_backend` to use the [SQLite backend](django_sqlite_backend/base.py).
+Set the engine to `django_sqlite_backend` to use the [SQLite backend](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py).
 Django opens a connection when a request needs the database. Closing an eligible connection
 returns it to the process’s pool for reuse by a later request.
 
@@ -73,7 +73,7 @@ Set these values in Django settings before workers open their connections.
 
 ### `run_db_optimize`
 
-[`from django_sqlite_backend.base import run_db_optimize`](django_sqlite_backend/base.py#L112)
+[`from django_sqlite_backend.base import run_db_optimize`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L112)
 
 Call during idle time to let SQLite refresh stale query planner statistics on the default database.
 
@@ -81,7 +81,7 @@ Call during idle time to let SQLite refresh stale query planner statistics on th
 
 ### `prepare_list_query`
 
-[`from django_sqlite_backend.base import prepare_list_query`](django_sqlite_backend/base.py#L262)
+[`from django_sqlite_backend.base import prepare_list_query`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L262)
 
 Call before a large list query with Django’s database connection.
 
@@ -92,7 +92,7 @@ for later queries. An explicit cache size takes precedence.
 
 ### `close_idle_connections`
 
-[`from django_sqlite_backend.base import close_idle_connections`](django_sqlite_backend/base.py#L301)
+[`from django_sqlite_backend.base import close_idle_connections`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L301)
 
 Close all idle SQLite connections held by this process before replacing a database file.
 
