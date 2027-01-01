@@ -35,9 +35,10 @@ def _sqlite_lock_retry_interval() -> float:
 
 
 def sqlite_lock_holders(db_path: Path) -> list[str]:
-    # List visible local processes with the database or its journal files open.
-    #
-    # An open file alone does not identify which process holds a write lock.
+    """List visible local processes with the database or its journal files open.
+
+    An open file alone does not identify which process holds a write lock.
+    """
     import psutil
 
     db_path = db_path.resolve()
@@ -79,7 +80,7 @@ def log_sqlite_lock_holders(console: Console, *, db_path: Path, limit: int = 8) 
 
 
 def sqlite_lock_error(error: BaseException) -> bool:
-    # Return `True` for a Django or SQLite operational error reporting a locked database or table.
+    """Return `True` for a Django or SQLite operational error reporting a locked database or table."""
     from django.db import OperationalError as DjangoOperationalError
 
     message = str(error).lower()
@@ -90,9 +91,10 @@ def sqlite_lock_error(error: BaseException) -> bool:
 
 @contextmanager
 def sqlite_immediate_transaction_mode(using: str):
-    # Use `BEGIN IMMEDIATE` for SQLite transactions started inside this block.
-    #
-    # Enter this context before `transaction.atomic()` to reserve the writer at the start of the transaction.
+    """Use `BEGIN IMMEDIATE` for SQLite transactions started inside this block.
+
+    Enter this context before `transaction.atomic()` to reserve the writer at the start of the transaction.
+    """
     from django.db import connections
 
     connection = connections[using]
@@ -110,7 +112,14 @@ def sqlite_immediate_transaction_mode(using: str):
 
 
 def run_db_optimize() -> None:
-    """Call during idle time to let SQLite refresh stale query planner statistics on the default database."""
+    """Call during idle time to let SQLite refresh stale query planner statistics on the default database.
+
+    ```python
+    from django_sqlite_backend.base import run_db_optimize
+
+    run_db_optimize()
+    ```
+    """
     from django.db import connection
 
     if connection.vendor != "sqlite":
@@ -125,10 +134,11 @@ def run_db_optimize() -> None:
 
 
 def retry_sqlite_locks(action: Callable[[], Any], *, label: str, stderr: TextIO | None = None) -> Any:
-    # Run `action()` and return its result.
-    #
-    # On a lock error, close database connections and retry the entire operation. Only use this for work that
-    # can safely run again. The label appears in retry messages.
+    """Run `action()` and return its result.
+
+    On a lock error, close database connections and retry the entire operation. Only use this for work that
+    can safely run again. The label appears in retry messages.
+    """
     from django.db import OperationalError, connections
 
     console = Console(file=stderr or None, stderr=stderr is None)
@@ -260,10 +270,17 @@ _LIST_HEADROOM = 1024**3
 
 
 def prepare_list_query(db) -> None:
-    """Call before a large list query with Django’s database connection.
+    """Set `SQLITE_MEMORY_HEADROOM` in Django settings to a function that returns spare bytes. With at least 1 GiB
+    available, one pooled connection per process can use a 64 MiB page cache for repeated list queries. An
+    explicit cache size takes precedence.
 
-    If `SQLITE_MEMORY_HEADROOM` reports enough spare memory, one pooled connection keeps a larger page cache
-    for later queries. An explicit cache size takes precedence.
+    ```python
+    from django.db import connection
+    from django_sqlite_backend.base import prepare_list_query
+
+    prepare_list_query(connection)
+    orders = list(Order.objects.order_by("-created_at")[:100])
+    ```
     """
     global _list_connection_id
     # Django populates init_commands when the first connection opens.
