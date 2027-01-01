@@ -4,12 +4,12 @@
 ![Django 5.2+](https://img.shields.io/badge/Django-5.2%2B-0C4B33?logo=django&logoColor=white)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-306998?logo=python&logoColor=white)
 
-🗄️ **Keep Django requests moving when several processes use the same SQLite file.** SQLite allows one writer at a time. A background import can hold the database long enough for a staff member’s edit to hit a lock.
+🗄️ **Reduce “database is locked” errors in Django apps that use SQLite.**
 
-- **Wait for a short write to finish.** Retry a single statement in autocommit mode on a configurable schedule.
-- **Investigate a persistent lock.** See the operation, retry count, elapsed time and local processes with the database or its journal files open. Query values stay private.
-- **Reuse connections across requests.** Keep initialized connections available to other threads in the same process and discard stale ones when the database file changes.
-- **Speed up repeated lists.** Allocate a larger page cache when memory is available and refresh query planner statistics during idle time.
+- Retry writes blocked by another operation.
+- See which programs have the database open.
+- Reuse database connections and cache frequently read data.
+- Reconnect after restoring a backup.
 
 ![Django shell retrying a locked insert and creating the Editors group](https://raw.githubusercontent.com/ArchiveBox/django-sqlite-backend/main/docs/images/retry.png)
 
@@ -46,11 +46,9 @@ flowchart LR
     B -->|Inside transaction| E["Return error"]
 ```
 
-Each process keeps up to eight idle connections per database configuration. A new request can reuse a connection even if it runs on another thread.
-
 ![Django shell confirming that the next query reused the original SQLite connection](https://raw.githubusercontent.com/ArchiveBox/django-sqlite-backend/main/docs/images/reuse.png)
 
-When a backup replaces the database file, the next request opens the replacement. You can also release idle connections explicitly before a restore.
+Use `close_idle_connections()` before restoring a backup.
 
 ![Reading the saved group using a new SQLite connection](https://raw.githubusercontent.com/ArchiveBox/django-sqlite-backend/main/docs/images/reopen.png)
 
