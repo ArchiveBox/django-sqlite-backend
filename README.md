@@ -56,7 +56,7 @@ Use `close_idle_connections()` before restoring a backup.
 
 ## API Reference
 
-[`DATABASES["default"]["ENGINE"]`](#databasesdefaultengine) · [SQLite lock settings](#sqlite-lock-settings) · [`sqlite_lock_holders`](#sqlite_lock_holders) · [`sqlite_lock_error`](#sqlite_lock_error) · [`sqlite_immediate_transaction_mode`](#sqlite_immediate_transaction_mode) · [`run_db_optimize`](#run_db_optimize) · [`retry_sqlite_locks`](#retry_sqlite_locks) · [`prepare_list_query`](#prepare_list_query) · [`close_idle_connections`](#close_idle_connections)
+[`DATABASES["default"]["ENGINE"]`](#databasesdefaultengine) · [SQLite lock settings](#sqlite-lock-settings) · [`sqlite_lock_holders`](#sqlite_lock_holders) · [`log_sqlite_lock_holders`](#log_sqlite_lock_holders) · [`sqlite_lock_error`](#sqlite_lock_error) · [`sqlite_immediate_transaction_mode`](#sqlite_immediate_transaction_mode) · [`run_db_optimize`](#run_db_optimize) · [`retry_sqlite_locks`](#retry_sqlite_locks) · [`SQLiteCursorWrapper`](#sqlitecursorwrapper) · [`prepare_list_query`](#prepare_list_query) · [`close_idle_connections`](#close_idle_connections) · [`DatabaseSchemaEditor`](#databaseschemaeditor) · [`DatabaseWrapper`](#databasewrapper)
 
 ### `DATABASES["default"]["ENGINE"]`
 
@@ -86,7 +86,7 @@ with sqlite_immediate_transaction_mode("default"), transaction.atomic():
 
 [`from django_sqlite_backend.base import sqlite_lock_holders`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L37)
 
-```text
+```python
 def sqlite_lock_holders(db_path: Path) -> list[str]: ...
 ```
 
@@ -94,11 +94,19 @@ List visible local processes with the database or its journal files open.
 
 An open file alone does not identify which process holds a write lock.
 
+### `log_sqlite_lock_holders`
+
+[`from django_sqlite_backend.base import log_sqlite_lock_holders`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L70)
+
+```python
+def log_sqlite_lock_holders(console: Console, *, db_path: Path, limit: int = 8) -> None: ...
+```
+
 ### `sqlite_lock_error`
 
 [`from django_sqlite_backend.base import sqlite_lock_error`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L82)
 
-```text
+```python
 def sqlite_lock_error(error: BaseException) -> bool: ...
 ```
 
@@ -108,7 +116,7 @@ Return `True` for a Django or SQLite operational error reporting a locked databa
 
 [`from django_sqlite_backend.base import sqlite_immediate_transaction_mode`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L93)
 
-```text
+```python
 @contextmanager
 def sqlite_immediate_transaction_mode(using: str): ...
 ```
@@ -121,7 +129,7 @@ Enter this context before `transaction.atomic()` to reserve the writer at the st
 
 [`from django_sqlite_backend.base import run_db_optimize`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L114)
 
-```text
+```python
 def run_db_optimize() -> None: ...
 ```
 
@@ -137,10 +145,8 @@ run_db_optimize()
 
 [`from django_sqlite_backend.base import retry_sqlite_locks`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L136)
 
-```text
-def retry_sqlite_locks(
-    action: Callable[[], Any], *, label: str, stderr: TextIO | None = None,
-) -> Any: ...
+```python
+def retry_sqlite_locks(action: Callable[[], Any], *, label: str, stderr: TextIO | None = None) -> Any: ...
 ```
 
 Run `action()` and return its result.
@@ -148,11 +154,22 @@ Run `action()` and return its result.
 On a lock error, close database connections and retry the entire operation. Only use this for work that
 can safely run again. The label appears in retry messages.
 
+### `SQLiteCursorWrapper`
+
+[`from django_sqlite_backend.base import SQLiteCursorWrapper`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L231)
+
+```python
+class SQLiteCursorWrapper(DjangoSQLiteCursorWrapper):
+    def execute(self, query, params=None): ...
+
+    def executemany(self, query, param_list): ...
+```
+
 ### `prepare_list_query`
 
 [`from django_sqlite_backend.base import prepare_list_query`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L272)
 
-```text
+```python
 def prepare_list_query(db) -> None: ...
 ```
 
@@ -172,7 +189,7 @@ orders = list(Order.objects.order_by("-created_at")[:100])
 
 [`from django_sqlite_backend.base import close_idle_connections`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L318)
 
-```text
+```python
 def close_idle_connections() -> None: ...
 ```
 
@@ -180,3 +197,24 @@ Close all idle SQLite connections held by this process before replacing a databa
 
 Active connections stay open. The backend also closes idle connections before a fork and at program
 exit.
+
+### `DatabaseSchemaEditor`
+
+[`from django_sqlite_backend.base import DatabaseSchemaEditor`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L343)
+
+```python
+class DatabaseSchemaEditor(DjangoSQLiteSchemaEditor): ...
+```
+
+### `DatabaseWrapper`
+
+[`from django_sqlite_backend.base import DatabaseWrapper`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L359)
+
+```python
+class DatabaseWrapper(DjangoSQLiteDatabaseWrapper):
+    def get_new_connection(self, conn_params): ...
+
+    def create_connection(self, conn_params): ...
+
+    def create_cursor(self, name=None): ...
+```
