@@ -86,33 +86,44 @@ with sqlite_immediate_transaction_mode("default"), transaction.atomic():
 
 [`from django_sqlite_backend.base import sqlite_lock_holders`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L37)
 
+```text
+def sqlite_lock_holders(db_path: Path) -> list[str]: ...
+```
+
 List visible local processes with the database or its journal files open.
 
 An open file alone does not identify which process holds a write lock.
-
-`sqlite_lock_holders(db_path: Path) -> list[str]`
 
 ### `sqlite_lock_error`
 
 [`from django_sqlite_backend.base import sqlite_lock_error`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L82)
 
-Return `True` for a Django or SQLite operational error reporting a locked database or table.
+```text
+def sqlite_lock_error(error: BaseException) -> bool: ...
+```
 
-`sqlite_lock_error(error: BaseException) -> bool`
+Return `True` for a Django or SQLite operational error reporting a locked database or table.
 
 ### `sqlite_immediate_transaction_mode`
 
 [`from django_sqlite_backend.base import sqlite_immediate_transaction_mode`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L93)
 
+```text
+@contextmanager
+def sqlite_immediate_transaction_mode(using: str): ...
+```
+
 Use `BEGIN IMMEDIATE` for SQLite transactions started inside this block.
 
 Enter this context before `transaction.atomic()` to reserve the writer at the start of the transaction.
 
-`sqlite_immediate_transaction_mode(using: str)`
-
 ### `run_db_optimize`
 
 [`from django_sqlite_backend.base import run_db_optimize`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L114)
+
+```text
+def run_db_optimize() -> None: ...
+```
 
 Call during idle time to let SQLite refresh stale query planner statistics on the default database.
 
@@ -122,22 +133,28 @@ from django_sqlite_backend.base import run_db_optimize
 run_db_optimize()
 ```
 
-`run_db_optimize() -> None`
-
 ### `retry_sqlite_locks`
 
 [`from django_sqlite_backend.base import retry_sqlite_locks`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L136)
+
+```text
+def retry_sqlite_locks(
+    action: Callable[[], Any], *, label: str, stderr: TextIO | None = None,
+) -> Any: ...
+```
 
 Run `action()` and return its result.
 
 On a lock error, close database connections and retry the entire operation. Only use this for work that
 can safely run again. The label appears in retry messages.
 
-`retry_sqlite_locks(action, *, label, stderr=None)`
-
 ### `prepare_list_query`
 
 [`from django_sqlite_backend.base import prepare_list_query`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L272)
+
+```text
+def prepare_list_query(db) -> None: ...
+```
 
 Set `SQLITE_MEMORY_HEADROOM` in Django settings to a function that returns spare bytes. With at least 1 GiB
 available, one pooled connection per process can use a 64 MiB page cache for repeated list queries. An
@@ -151,15 +168,15 @@ prepare_list_query(connection)
 orders = list(Order.objects.order_by("-created_at")[:100])
 ```
 
-`prepare_list_query(db) -> None`
-
 ### `close_idle_connections`
 
 [`from django_sqlite_backend.base import close_idle_connections`](https://github.com/ArchiveBox/django-sqlite-backend/blob/main/django_sqlite_backend/base.py#L318)
+
+```text
+def close_idle_connections() -> None: ...
+```
 
 Close all idle SQLite connections held by this process before replacing a database file.
 
 Active connections stay open. The backend also closes idle connections before a fork and at program
 exit.
-
-`close_idle_connections() -> None`
